@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+from hashlib import sha256
 
 import streamlit as st
 
@@ -63,6 +64,7 @@ h1,h2,h3 { font-family:'Newsreader',serif !important; color:var(--ink) !importan
 .result-title a { color:var(--ink); text-decoration:none; }
 .result-why { color:var(--muted); font-size:.74rem; line-height:1.43; }
 .mini-stat { color:#7a8490; font-size:.7rem; margin:.7rem 0; }
+.source-status { display:inline-block; border:1px solid #dcd6cc; border-radius:999px; padding:.2rem .5rem; margin:.2rem .2rem .25rem 0; color:#596473; background:#fff; font-size:.66rem; font-weight:700; }
 @media (max-width: 900px) {
   [data-testid="stHorizontalBlock"] { flex-direction:column !important; }
   [data-testid="stColumn"] { width:100% !important; flex:1 1 100% !important; }
@@ -228,24 +230,60 @@ with discover_col:
         <p>One click turns the article you are reading into a balanced trail of videos and discussions.</p></div>""",
         unsafe_allow_html=True,
     )
+    goal_options = {
+        "Get an introduction": "Build an introductory understanding of the topic and its importance.",
+        "Understand the methods": "Learn how researchers study and measure this topic.",
+        "Explore applications": "Find practical applications, examples, and real-world consequences.",
+        "Explore different perspectives": "Compare debates, limitations, and different perspectives on this topic.",
+        "Write my own goal": "",
+    }
+    goal_choice = st.selectbox(
+        "What do you want to learn?",
+        list(goal_options),
+        key=f"goal_choice_{article_key}",
+        help="The same reading can produce a different trail for a different learning goal.",
+    )
+    if goal_choice == "Write my own goal":
+        learning_goal = st.text_input(
+            "Your learning goal",
+            placeholder="For example: How do researchers measure this?",
+            key=f"custom_goal_{article_key}",
+        ).strip()
+    else:
+        learning_goal = goal_options[goal_choice]
     discover = st.button("Discover from this reading →", key=f"discover_{article_key}")
     st.markdown("<div class='source-note'>YouTube + Hacker News · 5 recommendations · one retry maximum</div>", unsafe_allow_html=True)
 
-    result_key = f"result_{article_key}"
+    goal_key = sha256(learning_goal.encode()).hexdigest()[:10]
+    result_key = f"result_{article_key}_{goal_key}"
     if discover:
-        try:
-            with st.spinner("Following the ideas in this article…"):
-                st.session_state[result_key] = DiscoveryPipeline(use_llm=bool(setting("PARLEY_API_KEY"))).discover(reading)
-        except Exception as exc:
-            st.error(str(exc))
+        if not learning_goal:
+            st.error("Add a learning goal before creating your trail.")
+        else:
+            try:
+                with st.spinner("Following the ideas in this article…"):
+                    st.session_state[result_key] = DiscoveryPipeline(use_llm=bool(setting("PARLEY_API_KEY"))).discover(
+                        reading, learning_goal
+                    )
+            except Exception as exc:
+                st.error(str(exc))
 
     result = st.session_state.get(result_key)
     if result:
         st.markdown("<div class='trail-heading'>Your next trail</div>", unsafe_allow_html=True)
+        st.caption(f"Learning goal: {result.plan.learning_goal}")
         st.markdown(f"<div class='trail-summary'>{html.escape(result.plan.summary)}</div>", unsafe_allow_html=True)
         st.markdown("".join(f"<span class='topic-pill'>{html.escape(topic)}</span>" for topic in result.plan.topics), unsafe_allow_html=True)
         st.markdown(
-            f"<div class='mini-stat'>{result.source_counts.get('YouTube', 0)} video candidates · {result.source_counts.get('Hacker News', 0)} Hacker News candidates · {'retried once' if result.retry_used else 'first search worked'}</div>",
+            "".join(
+                f"<span class='source-status'>{html.escape(source)} · {html.escape(mode.upper())}</span>"
+                for source, mode in result.source_modes.items()
+            ),
+            unsafe_allow_html=True,
+        )
+        retry_note = f"retried: {', '.join(result.retry_sources)}" if result.retry_sources else "no retry needed"
+        st.markdown(
+            f"<div class='mini-stat'>{result.source_counts.get('YouTube', 0)} YouTube candidates · {result.source_counts.get('Hacker News', 0)} Hacker News candidates · {len(result.recommendations)} selected · {html.escape(retry_note)}</div>",
             unsafe_allow_html=True,
         )
         for i, item in enumerate(result.recommendations, 1):
@@ -256,12 +294,18 @@ with discover_col:
                 unsafe_allow_html=True,
             )
         for warning in result.warnings:
-            st.caption(warning)
+            st.warning(warning, icon="⚠️")
         with st.expander("How this trail was made"):
             st.json({
+                "learning_goal": result.plan.learning_goal,
+                "planning_method": result.plan.planning_method,
                 "topics": result.plan.topics,
                 "youtube_query": result.plan.youtube_query,
                 "hacker_news_query": result.plan.hacker_news_query,
                 "subtopics": result.plan.subtopics,
+                "source_modes": result.source_modes,
+                "retrieved_candidates": result.source_counts,
+                "selected_recommendations": len(result.recommendations),
                 "retry_used": result.retry_used,
+                "retry_sources": result.retry_sources,
             })

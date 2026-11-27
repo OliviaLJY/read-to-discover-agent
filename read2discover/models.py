@@ -11,6 +11,9 @@ class InterestPlan:
     hacker_news_query: str
     subtopics: tuple[str, ...]
     used_llm: bool = False
+    learning_goal: str = ""
+    planning_method: str = "keyword"
+    anchor_terms: tuple[str, ...] = ()
 
 
 @dataclass

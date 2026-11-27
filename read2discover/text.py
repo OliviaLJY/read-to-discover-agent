@@ -9,11 +9,16 @@ STOPWORDS = {
     "than", "that", "their", "there", "these", "they", "this", "through", "under", "using",
     "very", "what", "when", "where", "which", "while", "with", "would", "your", "were",
     "will", "each", "some", "only", "then", "them", "those", "reading", "article", "book",
+    "the", "its", "was", "has", "had", "not", "who", "all", "may", "both", "out", "new",
 }
 
 
 def tokens(text: str) -> list[str]:
-    return [t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", text)]
+    return [
+        normalized
+        for raw in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", text)
+        if len(normalized := raw.lower().strip(".-")) >= 3
+    ]
 
 
 def keywords(text: str, limit: int = 8) -> list[str]:

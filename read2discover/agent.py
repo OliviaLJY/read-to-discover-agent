@@ -12,18 +12,34 @@ class PlanningError(RuntimeError):
     pass
 
 
-def keyword_plan(reading: str) -> InterestPlan:
-    terms = keywords(reading, 8)
+GENERIC_GOAL_TERMS = {
+    "build", "introductory", "introduction", "understand", "understanding", "learn",
+    "topic", "importance", "find", "explore", "different", "perspectives", "how",
+    "researchers", "study",
+}
+
+
+def keyword_plan(reading: str, learning_goal: str = "") -> InterestPlan:
+    terms = keywords(f"{reading}\n{learning_goal}", 10)
     if not terms:
         raise ValueError("Please paste enough reading material to identify at least one topic.")
-    core = terms[:4]
+    reading_terms = keywords(reading, 8)
+    goal_terms = [term for term in keywords(learning_goal, 8) if term not in GENERIC_GOAL_TERMS][:4]
+    # Keep the reading's identity in front of every fallback query. The goal
+    # changes the angle, but must never turn a dog article into "how to research".
+    core = list(dict.fromkeys(reading_terms[:2] + goal_terms + reading_terms[2:]))[:4] or terms[:4]
+    query_terms = list(dict.fromkeys(reading_terms[:1] + goal_terms[:2] + reading_terms[1:]))[:3]
+    goal_suffix = f" for the goal: {learning_goal.rstrip('.')}" if learning_goal else ""
     return InterestPlan(
-        summary=f"Explore {', '.join(core)} and adjacent practical perspectives.",
+        summary=f"Explore {', '.join(core)} and adjacent practical perspectives{goal_suffix}.",
         topics=tuple(core),
-        youtube_query=" ".join(core[:3]) + " explained",
-        hacker_news_query=" ".join(core[:3]),
+        youtube_query=" ".join(query_terms) + " explained",
+        hacker_news_query=" ".join(query_terms),
         subtopics=tuple(terms[:6]),
         used_llm=False,
+        learning_goal=learning_goal,
+        planning_method="keyword",
+        anchor_terms=tuple(reading_terms[:6]),
     )
 
 
@@ -34,19 +50,24 @@ def _extract_json(text: str) -> dict:
     return json.loads(text[start : end + 1])
 
 
-def plan_interests(reading: str, use_llm: bool = True) -> InterestPlan:
-    fallback = keyword_plan(reading)
+def plan_interests(reading: str, use_llm: bool = True, learning_goal: str = "") -> InterestPlan:
+    fallback = keyword_plan(reading, learning_goal)
     api_key = setting("PARLEY_API_KEY")
     if not use_llm or not api_key:
         return fallback
 
     base = setting("PARLEY_BASE_URL", "https://parley.api.mit.edu/v1").rstrip("/")
     model = setting("PARLEY_MODEL", "gpt-5-mini")
-    prompt = f"""Analyze the reading and return ONLY valid JSON with keys:
+    goal_instruction = learning_goal.strip() or "Explore the reading broadly"
+    prompt = f"""Analyze the reading for a reader with this learning goal:
+{goal_instruction}
+
+Return ONLY valid JSON with keys:
 summary (one sentence), topics (3-5 concise strings), youtube_query (one query),
 hacker_news_query (one query), subtopics (4-7 distinct discovery angles).
 The YouTube query must be 4-8 words. The Hacker News query must be 2-4 words.
-Queries must be specific but not quote the input. Do not add markdown.
+Queries and subtopics must prioritize the reader's learning goal while remaining
+grounded in the reading. Queries must be specific but not quote the input. Do not add markdown.
 
 READING:
 {reading[:12000]}"""
@@ -87,6 +108,9 @@ READING:
             hacker_news_query=hacker_news_query,
             subtopics=subtopics,
             used_llm=True,
+            learning_goal=learning_goal,
+            planning_method="model",
+            anchor_terms=tuple(keywords(reading, 6)),
         )
     except (error.URLError, TimeoutError, KeyError, ValueError, json.JSONDecodeError, PlanningError):
         return fallback

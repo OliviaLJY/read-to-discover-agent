@@ -45,6 +45,14 @@ class CoreTests(unittest.TestCase):
         self.assertIn("explained", plan.youtube_query)
         self.assertTrue(plan.hacker_news_query)
 
+    def test_learning_goal_changes_keyword_queries(self):
+        introduction = keyword_plan(READING, "Build an introductory understanding of the topic.")
+        methods = keyword_plan(READING, "Learn how researchers measure and evaluate the topic.")
+        self.assertNotEqual(introduction.youtube_query, methods.youtube_query)
+        self.assertIn("measure", methods.youtube_query)
+        self.assertTrue(methods.youtube_query.startswith("retrieval"))
+        self.assertEqual(methods.learning_goal, "Learn how researchers measure and evaluate the topic.")
+
     def test_deduplication_and_invalid_urls(self):
         items = [
             Candidate("Same title", "https://example.com/a", "HN", "article"),
@@ -86,6 +94,33 @@ class CoreTests(unittest.TestCase):
         self.assertGreaterEqual(counts["YouTube"], 2)
         self.assertGreaterEqual(counts["Hacker News"], 2)
 
+    def test_learning_goal_influences_ranking_and_explanation(self):
+        plan = InterestPlan(
+            "", ("urban heat",), "urban heat", "urban heat", ("overview", "measurement"),
+            learning_goal="satellite sensor measurement",
+        )
+        items = [
+            Candidate("Urban heat overview", "https://example.com/intro", "Hacker News", "article", "city climate"),
+            Candidate("Satellite sensor measurement", "https://youtube.com/watch?v=methods", "YouTube", "video", "urban heat data"),
+        ]
+        feed = rank(items, plan, 2)
+        self.assertEqual(feed[0].title, "Satellite sensor measurement")
+        self.assertIn("supports your goal", feed[0].explanation)
+
+    def test_article_anchor_filters_broad_topic_noise(self):
+        plan = InterestPlan(
+            "", ("domestication genetics",), "dog domestication", "dog domestication",
+            ("genetics", "history"), anchor_terms=("dog", "dogs", "scientists"),
+        )
+        items = [
+            Candidate(f"Dog domestication study {i}", f"https://example.com/dog/{i}", "Hacker News", "article", "dog genetics")
+            for i in range(5)
+        ] + [
+            Candidate("Scientists reveal pepper domestication genetics", "https://example.com/pepper", "Hacker News", "article", "crop genetics")
+        ]
+        feed = rank(items, plan, 5)
+        self.assertNotIn("Scientists reveal pepper domestication genetics", {item.title for item in feed})
+
     @patch("read2discover.pipeline.search_youtube")
     @patch("read2discover.pipeline.search_hacker_news")
     @patch("read2discover.pipeline.plan_interests")
@@ -97,6 +132,22 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(result.retry_used)
         self.assertEqual(mock_hn.call_count, 2)
         self.assertEqual(mock_yt.call_count, 2)
+
+    @patch("read2discover.pipeline.search_youtube")
+    @patch("read2discover.pipeline.search_hacker_news")
+    @patch("read2discover.pipeline.plan_interests")
+    def test_pipeline_reports_unavailable_source(self, mock_plan, mock_hn, mock_yt):
+        mock_plan.return_value = InterestPlan("", ("heat", "cities"), "urban heat", "urban heat", ("health", "measurement"))
+        mock_hn.side_effect = RuntimeError("offline")
+        mock_yt.return_value = ([
+            Candidate(f"Heat video {i}", f"https://youtube.com/watch?v={i}", "YouTube", "video", "cities")
+            for i in range(5)
+        ], False)
+        result = DiscoveryPipeline(False).discover(READING, "Learn the measurement methods")
+        self.assertEqual(result.source_modes["Hacker News"], "unavailable")
+        self.assertEqual(result.source_modes["YouTube"], "live")
+        self.assertEqual(result.retry_sources, ("Hacker News",))
+        self.assertEqual(mock_hn.call_count, 2)
 
 
 if __name__ == "__main__":

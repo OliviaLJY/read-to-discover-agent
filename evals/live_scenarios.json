@@ -1,0 +1,20 @@
+[
+  {
+    "id": "urban_heat_goals",
+    "title": "Urban heat island",
+    "reading": "Urban heat islands form when roads, roofs, and other built surfaces absorb and re-emit more heat than vegetation and water. The effect varies across neighborhoods because tree cover, building density, and access to cooling are uneven. Researchers combine satellite measurements of land-surface temperature with weather stations, mobile sensors, and demographic data. These methods do not measure exactly the same thing: satellites observe surfaces, while people experience air temperature and humidity. Cities respond with trees, reflective materials, shade, and heat-health planning, but interventions must be evaluated for both cooling performance and equitable access.",
+    "goals": [
+      "Build an introductory understanding of urban heat islands and why they matter.",
+      "Learn how researchers measure urban heat islands using satellites and ground sensors."
+    ]
+  },
+  {
+    "id": "coral_bleaching_goals",
+    "title": "Coral bleaching",
+    "reading": "Coral bleaching occurs when heat stress disrupts the relationship between corals and the algae that supply much of their energy. A bleached coral is not necessarily dead, but prolonged or repeated stress can reduce growth, reproduction, and survival. Scientists monitor bleaching through diver surveys, temperature loggers, satellite products, photography, and newer automated image-analysis systems. Each method covers a different spatial and temporal scale. Local actions can reduce pollution and physical damage, while the largest long-term risk comes from marine heat waves associated with a warming climate.",
+    "goals": [
+      "Build an introductory understanding of coral bleaching and its ecological importance.",
+      "Learn how scientists detect and measure coral bleaching at reef and ocean scales."
+    ]
+  }
+]
