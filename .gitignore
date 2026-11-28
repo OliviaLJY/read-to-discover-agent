@@ -1,11 +1,13 @@
 .env
 .env.local
 .streamlit/secrets.toml
+.DS_Store
 __pycache__/
 .pytest_cache/
 .venv/
 work/
 data/
 outputs/
+evals/runs/
 *.pyc
 
