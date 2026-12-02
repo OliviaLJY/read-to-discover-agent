@@ -58,6 +58,8 @@ The live evaluation labels are defined independently of ranking code:
 
 The final report compares mean relevance, goal fit, useful-new rate, independent angle coverage, and reader preference across all three methods.
 
+The completed two-reader evaluation is summarized in [`evals/final_evaluation_report.md`](evals/final_evaluation_report.md). In this run, model-assisted planning achieved the strongest relevance, goal fit, useful-new rate, and reader preference result.
+
 ## Scope
 
 Included: bilingual article search, Wikipedia article import, an article shelf and reader, persistent local shelf saving with duplicate prevention, optional personal reading import, goal-conditioned Parley planning with deterministic fallback, YouTube + Hacker News retrieval, URL validation, deduplication, relevance/diversity ranking, explanations, source-state diagnostics, and one bounded retry.
