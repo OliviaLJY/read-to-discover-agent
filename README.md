@@ -2,6 +2,9 @@
 
 Read2Discover is a reading website with discovery built into the reading flow. A reader can search for an English or Chinese topic, open a full Wikipedia article inside the reader, choose an article from the shelf, or add personal text. At the end of a searched article, a single button saves it to a persistent local shelf. The reader then chooses a lightweight learning goal—such as an introduction, research methods, applications, or a custom goal—and one click turns the open article into an explained feed from YouTube and Hacker News. No retyping of the article is required.
 
+- **Live website:** [read2discover.streamlit.app](https://read2discover.streamlit.app/)
+- **Final presentation video:** [Watch on YouTube](https://youtu.be/HrBY2FO474Q)
+
 The MVP follows a deliberately bounded loop: interpret the open article together with the reader's goal, plan one query per required source, retrieve candidates, rank for relevance and useful diversity, and allow at most one retry when a source underperforms. The UI exposes candidate counts, selected count, retry source, and whether each source is live, demo, or unavailable.
 
 ## Run
