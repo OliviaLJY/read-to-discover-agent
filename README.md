@@ -7,16 +7,67 @@ Read2Discover is a reading website with discovery built into the reading flow. A
 
 The MVP follows a deliberately bounded loop: interpret the open article together with the reader's goal, plan one query per required source, retrieve candidates, rank for relevance and useful diversity, and allow at most one retry when a source underperforms. The UI exposes candidate counts, selected count, retry source, and whether each source is live, demo, or unavailable.
 
-## Run
+## How it works
+
+1. The reader searches for an article, opens a saved reading, or adds personal text.
+2. The open article automatically becomes the recommendation context.
+3. The reader selects an introduction, research-method, application, or custom learning goal.
+4. Parley produces a bounded plan with separate YouTube and Hacker News queries. If the model is unavailable, the system uses a deterministic keyword plan.
+5. The pipeline retrieves both sources, validates URLs, removes duplicates, and permits at most one retry for an underperforming source.
+6. The ranker selects five results using reading relevance, goal fit, useful diversity, and source balance.
+7. The interface explains each recommendation and reports candidate counts, retry behavior, and whether each source is live, demo, or unavailable.
+
+## Technology
+
+- **Interface:** Streamlit
+- **Article search:** Wikipedia API
+- **Planning and explanations:** MIT Parley chat-completions API
+- **Retrieval:** YouTube Data API v3 and Hacker News Algolia Search API
+- **Ranking:** deterministic relevance, article-anchor, learning-goal, diversity, and source-balance logic
+- **Evaluation:** Python scripts, held-out topics, blinded human judgments, and keyword/title-search baselines
+
+## Project structure
+
+```text
+app.py                         Streamlit reader and discovery interface
+read2discover/agent.py         Model-assisted and keyword query planning
+read2discover/pipeline.py      Two-source retrieval and bounded retry
+read2discover/ranking.py       Relevance, diversity, and source balancing
+read2discover/retrievers.py    YouTube and Hacker News integrations
+read2discover/shelf.py         Persistent shelf and duplicate prevention
+scripts/                       Synthetic and live evaluation tools
+evals/                         Held-out scenarios and final evaluation report
+tests/test_core.py             Core behavior and failure-mode tests
+```
+
+## Installation and local run
+
+Requirements: Python 3.11 or newer and a network connection for live retrieval.
 
 ```bash
+git clone https://github.com/OliviaLJY/read-to-discover-agent.git
+cd read-to-discover-agent
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`.
+
+Create `.env.local` in the repository root:
+
+```dotenv
+PARLEY_API_KEY=your_parley_key
+YOUTUBE_API_KEY=your_youtube_key
+```
+
+Then start the application:
+
+```bash
 streamlit run app.py
 ```
 
-Configuration is read from `.env.local`, `.env`, or the process environment:
+Configuration can be read from `.env.local`, `.env`, or process environment variables:
 
 - `PARLEY_API_KEY` - MIT Parley key for LLM interest extraction and explanations.
 - `PARLEY_BASE_URL` - optional; defaults to `https://parley.api.mit.edu/v1`.
@@ -24,6 +75,8 @@ Configuration is read from `.env.local`, `.env`, or the process environment:
 - `YOUTUBE_API_KEY` - Google YouTube Data API v3 key. Without it, the UI uses a clearly marked deterministic demo catalog so the two-source loop remains testable.
 
 The Hacker News search uses the public Algolia HN Search API. No key is needed.
+
+Never commit `.env.local` or Streamlit secrets. Without a YouTube key, the application remains testable with a clearly labeled deterministic demo catalog. Without a working Parley key, planning falls back to the keyword baseline.
 
 ## Test and evaluate
 
